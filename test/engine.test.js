@@ -490,32 +490,48 @@ test('Resolving slot prevents redrawing self (§14.6) & win conditions (Ghost vs
   assert.strictEqual(eR.s.winner.faction, 'raiders');
 });
 
-test('drop-ends-game: leave, kick, and presence timeout abort active match; host refresh does not', () => {
-  // Explicit leave
-  const e1 = setupStarted(4);
-  assert.ok(e1.dispatch(P[1], { type: 'leave' }).ok);
-  assert.strictEqual(e1.s.phase, 'aborted');
-  assert.strictEqual(e1.s.abort_reason.cause, 'left');
-  assert.ok(e1.s.players.every((p) => p.role_revealed));
-
-  // Host kick
-  const e2 = setupStarted(4);
-  assert.ok(e2.dispatch(P[0], { type: 'kick_player', target_id: P[2] }).ok);
-  assert.strictEqual(e2.s.phase, 'aborted');
-  assert.strictEqual(e2.s.abort_reason.cause, 'removed');
-
-  // Presence timeout via tick()
-  const e3 = setupStarted(4, { presence_timeout_ms: 1000 });
+test('disconnect does not end match; only host end_game ends active match', () => {
+  // Presence timeout via tick() marks guest offline without ending the match; guest can reconnect
+  const e1 = setupStarted(4, { presence_timeout_ms: 1000 });
   const t0 = Date.now();
-  e3.s.players.forEach((p) => (p.last_seen = t0));
-  assert.strictEqual(e3.tick(t0 + 500), false);
-  assert.strictEqual(e3.tick(t0 + 1500), true);
-  assert.strictEqual(e3.s.phase, 'aborted');
-  assert.strictEqual(e3.s.abort_reason.cause, 'disconnected');
+  e1.s.players.forEach((p) => (p.last_seen = t0));
+  assert.strictEqual(e1.tick(t0 + 500), false);
+  assert.strictEqual(e1.tick(t0 + 1500), true);
+  assert.strictEqual(e1.s.phase, 'playing');
+  assert.strictEqual(e1.player(P[1]).connected, false);
+  assert.ok(e1.dispatch(P[1], { type: 'ping' }, t0 + 1600).ok);
+  assert.strictEqual(e1.player(P[1]).connected, true);
 
-  // Host refresh (importState) gives fresh last_seen grace window so guests are NOT falsely aborted!
-  const e4 = setupStarted(4, { presence_timeout_ms: 2000 });
-  const restored = BlastEngine.importState(e4.exportState(), { presence_timeout_ms: 2000 });
+  // Guest leave mid-match keeps match playing and preserves seat offline for reconnect
+  assert.ok(e1.dispatch(P[1], { type: 'leave' }).ok);
+  assert.strictEqual(e1.s.phase, 'playing');
+  assert.strictEqual(e1.player(P[1]).connected, false);
+  assert.strictEqual(e1.s.players.length, 4);
+  assert.ok(e1.dispatch(P[1], { type: 'join', player_id: P[1], display_name: NAMES[1] }).ok);
+  assert.strictEqual(e1.player(P[1]).connected, true);
+
+  // Mid-match kick_player is rejected
+  const kickRes = e1.dispatch(P[0], { type: 'kick_player', target_id: P[2] });
+  assert.strictEqual(kickRes.ok, false);
+  assert.match(kickRes.out, /End the match first/i);
+
+  // Guest calling end_game is rejected
+  const guestEnd = e1.dispatch(P[1], { type: 'end_game' });
+  assert.strictEqual(guestEnd.ok, false);
+  assert.match(guestEnd.out, /Only the host/i);
+
+  // Host calling end_game ends match, reveals all roles, and allows back_to_lobby
+  assert.ok(e1.dispatch(P[0], { type: 'end_game' }).ok);
+  assert.strictEqual(e1.s.phase, 'aborted');
+  assert.strictEqual(e1.s.abort_reason.cause, 'host_ended');
+  assert.ok(e1.s.players.every((p) => p.role_revealed));
+  assert.ok(e1.s.final_roster.every((r) => !r.dropped));
+  assert.ok(e1.dispatch(P[0], { type: 'back_to_lobby' }).ok);
+  assert.strictEqual(e1.s.phase, 'lobby');
+
+  // Host refresh (importState) keeps match playing and lets guests reconnect via ping
+  const e2 = setupStarted(4, { presence_timeout_ms: 2000 });
+  const restored = BlastEngine.importState(e2.exportState(), { presence_timeout_ms: 2000 });
   assert.strictEqual(restored.player(P[1]).connected, false);
   assert.strictEqual(restored.tick(Date.now() + 200), false);
   assert.strictEqual(restored.s.phase, 'playing');

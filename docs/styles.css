@@ -597,6 +597,19 @@ input:focus, select:focus {
   font-weight: 800;
   padding: 1px 6px;
 }
+.offline-pill {
+  position: absolute;
+  top: -9px;
+  left: 8px;
+  background: var(--bad);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  z-index: 3;
+}
 .bay-hp-row { display: flex; gap: 2px; margin-top: 5px; align-items: center; }
 .hp-cell { width: 18px; height: 18px; border-radius: 50%; }
 .hp-cell.empty { width: 14px; height: 14px; margin: 2px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); }

@@ -65,11 +65,11 @@ const MQTT_JS = fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'mqtt
     await host.waitForSelector('#arena-view:not(.hidden)');
     assert.strictEqual((await host.textContent('#room-code')).trim(), code);
 
-    // One guest leaves -> everyone sees MATCH ABORTED
-    guests[0].on('dialog', (d) => d.accept());
-    await guests[0].click('#leave-btn');
-    await host.waitForFunction(() => /ABORTED/i.test(document.getElementById('phase-badge').textContent), null, { timeout: 8000 });
-    await spec.waitForFunction(() => /ABORTED/i.test(document.getElementById('phase-badge').textContent), null, { timeout: 8000 });
+    // Host clicks End Match -> everyone sees ENDED / end overlay
+    host.on('dialog', (d) => d.accept());
+    await host.click('#end-match-btn');
+    await host.waitForFunction(() => /ENDED/i.test(document.getElementById('phase-badge').textContent), null, { timeout: 8000 });
+    await spec.waitForFunction(() => /ENDED/i.test(document.getElementById('phase-badge').textContent), null, { timeout: 8000 });
 
     const real = errors.filter((e) => !/favicon|Failed to load resource/.test(e));
     assert.deepStrictEqual(real, [], 'no page errors');

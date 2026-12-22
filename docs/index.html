@@ -74,6 +74,7 @@
         <button id="rules-btn" class="btn btn-sm btn-ghost" title="Quick Rules">? Rules</button>
         <button id="mute-btn" class="btn btn-sm btn-ghost" title="Toggle Music">Audio: ON</button>
         <button id="comms-toggle-btn" class="btn btn-sm btn-ghost">Comms</button>
+        <button id="end-match-btn" class="btn btn-sm btn-amber hidden">End Match</button>
         <button id="leave-btn" class="btn btn-sm btn-danger">Leave</button>
       </div>
     </header>
@@ -90,7 +91,7 @@
             <div class="bay-meter"><div id="bay-meter-fill" class="bay-meter-fill"></div></div>
             <ul id="lobby-player-list" class="lobby-players"></ul>
             <p class="lobby-rule-note">
-              All human players (4–7). If any seated player leaves or drops mid-match, the showdown aborts immediately and roles are revealed.
+              All human players (4–7). Dropped players keep their seat and can reconnect anytime; only the host can end a match early.
             </p>
           </div>
 
@@ -240,7 +241,7 @@
         </div>
         <div class="rules-section">
           <h4>Key House/Network Rule</h4>
-          <p>All-human table (4–7 players). If any seated player drops, leaves, or is kicked during an active match, the showdown aborts immediately and all roles are revealed.</p>
+          <p>All-human table (4–7 players). If a player disconnects, they stay seated as offline and can reconnect anytime; only the host can end an active match early.</p>
         </div>
       </div>
     </div>

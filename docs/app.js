@@ -203,8 +203,11 @@
         ? `SHOWDOWN #${v.round}`
         : v.phase === "finished"
         ? "MATCH OVER"
+        : v.abort_reason && v.abort_reason.cause === "host_ended"
+        ? "ENDED"
         : "ABORTED";
     $("phase-badge").textContent = phaseText;
+    $("end-match-btn").classList.toggle("hidden", !(v.is_host && v.phase === "playing"));
     $("leave-btn").textContent = v.is_host ? "Close Table" : v.spectator ? "Stop Watching" : "Leave";
 
     const activeP = v.players.find((p) => p.id === v.turn.active_id);
@@ -396,6 +399,12 @@
         dp.className = "bay-dist-pill";
         dp.textContent = `DIST ${v.distances[p.id]}`;
         node.appendChild(dp);
+      }
+      if (!p.connected && v.phase === "playing") {
+        const op = document.createElement("span");
+        op.className = "offline-pill";
+        op.textContent = "OFFLINE";
+        node.appendChild(op);
       }
 
       const top = document.createElement("div");
@@ -610,7 +619,11 @@
     if (pend) {
       const targetP = v.players.find((p) => p.id === pend.player_id);
       if (pend.player_id !== v.you_id) {
-        box.textContent = `Waiting for ${targetP ? targetP.name : "player"} (${pend.kind.replace(/_/g, " ")})…`;
+        const offlineNote =
+          targetP && !targetP.connected
+            ? ` (OFFLINE — waiting to reconnect${v.is_host ? ", or click End Match" : ""})`
+            : "";
+        box.textContent = `Waiting for ${targetP ? targetP.name : "player"} (${pend.kind.replace(/_/g, " ")})${offlineNote}…`;
         return;
       }
       box.classList.add("urgent");
@@ -835,8 +848,12 @@
 
     if (!v.can_act) {
       const act = v.players.find((p) => p.id === v.turn.active_id);
+      const offlineNote =
+        act && !act.connected
+          ? ` (OFFLINE — waiting to reconnect${v.is_host ? ", or click End Match" : ""})`
+          : "";
       box.textContent = me.alive
-        ? `Waiting for ${act ? act.name : "active player"}'s turn…`
+        ? `Waiting for ${act ? act.name : "active player"}'s turn${offlineNote}…`
         : "You were spaced. Watching the rest of the showdown.";
       return;
     }
@@ -1101,11 +1118,16 @@
     const card = $("end-overlay").querySelector(".end-card");
     card.classList.toggle("aborted", v.phase === "aborted");
     if (v.phase === "aborted") {
-      $("end-title").textContent = "MATCH ABORTED";
       const r = v.abort_reason;
-      $("end-subtitle").textContent = r
-        ? `${r.dropped_name} ${r.cause === "left" ? "left the game" : r.cause === "removed" ? "was removed" : "dropped connection"} — showdown ended immediately.`
-        : "A player dropped — showdown ended.";
+      if (r && r.cause === "host_ended") {
+        $("end-title").textContent = "MATCH ENDED";
+        $("end-subtitle").textContent = "Host ended the showdown — all roles revealed.";
+      } else {
+        $("end-title").textContent = "MATCH ABORTED";
+        $("end-subtitle").textContent = r
+          ? `${r.dropped_name} ${r.cause === "left" ? "left the game" : r.cause === "removed" ? "was removed" : "dropped connection"} — showdown ended immediately.`
+          : "Match ended early.";
+      }
     } else {
       $("end-title").textContent = v.winner ? v.winner.label : "SHOWDOWN OVER";
       $("end-subtitle").textContent =
@@ -1192,10 +1214,16 @@
   };
   $("code-input").addEventListener("keydown", (e) => e.key === "Enter" && $("join-btn").click());
   $("back-btn").onclick = () => net.leave("", true);
+  $("end-match-btn").onclick = () => {
+    if (!window.confirm("End the current showdown and reveal all roles?")) return;
+    net.sendCmd({ type: "end_game" });
+  };
   $("leave-btn").onclick = () => {
     if (currentView && currentView.phase === "playing" && !currentView.spectator) {
-      const ok = window.confirm("Leaving now will immediately abort the match for all players. Leave?");
-      if (!ok) return;
+      const msg = currentView.is_host
+        ? "Closing the table will end the current match for all players. Close table?"
+        : "Leave the table? Your seat will stay open as offline until you reconnect or the host ends the match.";
+      if (!window.confirm(msg)) return;
     }
     net.leave(net.isHostNode ? "Table closed." : "");
   };

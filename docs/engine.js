@@ -832,10 +832,13 @@
           return this._remove(id, "left");
         case "kick_player":
           this.requireHost(id);
+          if (s.phase === "playing") throw new Error("End the match first before removing a player.");
           if (cmd.target_id === id || !this.player(cmd.target_id)) {
             throw new Error("Cannot remove that player.");
           }
           return this._remove(cmd.target_id, "removed");
+        case "end_game":
+          return this._endGame(id);
         case "update_settings":
           this.requireHost(id);
           if (s.phase === "playing") throw new Error("Cannot change settings mid-match.");
@@ -928,28 +931,43 @@
       return true;
     }
 
-    _abortMatch(player, cause) {
+    _endGame(id) {
+      this.requireHost(id);
+      if (this.s.phase !== "playing") throw new Error("No match in progress.");
+      this._abortMatch(this.player(id), "host_ended");
+      return true;
+    }
+
+    _abortMatch(actor, cause) {
       const s = this.s;
       if (s.phase !== "playing") return;
-      s.final_roster = this._buildRosterSnapshot(player);
+      const hostEnded = cause === "host_ended";
+      s.final_roster = this._buildRosterSnapshot(hostEnded ? null : actor);
       for (const p of s.players) p.role_revealed = true;
       s.phase = "aborted";
-      s.abort_reason = {
-        dropped_id: player.id,
-        dropped_name: player.name,
-        cause, // "left" | "removed" | "disconnected"
-      };
+      s.abort_reason = hostEnded
+        ? {
+            ended_by_id: actor ? actor.id : null,
+            ended_by_name: actor ? actor.name : "Host",
+            cause: "host_ended",
+          }
+        : {
+            dropped_id: actor.id,
+            dropped_name: actor.name,
+            cause,
+          };
       s.stack = [];
       s.pending = null;
       s.resolving_card = null;
-      const msg =
-        cause === "left"
-          ? `${player.name} left the match — showdown aborted.`
-          : cause === "removed"
-          ? `${player.name} was removed by the host — showdown aborted.`
-          : `${player.name} lost connection — showdown aborted.`;
+      const msg = hostEnded
+        ? "Host ended the showdown — all roles revealed."
+        : cause === "left"
+        ? `${actor.name} left the match — showdown aborted.`
+        : cause === "removed"
+        ? `${actor.name} was removed by the host — showdown aborted.`
+        : `${actor.name} lost connection — showdown aborted.`;
       this.note(msg);
-      this.emit("match_aborted", { player_name: player.name, cause });
+      this.emit("match_aborted", { player_name: actor ? actor.name : "Host", cause });
     }
 
     _remove(pid, cause) {
@@ -957,10 +975,18 @@
       const p = this.player(pid);
       if (!p) return false;
       if (s.phase === "playing") {
-        this._abortMatch(p, cause);
-      } else {
-        this.note(cause === "removed" ? `${p.name} was removed by the host.` : `${p.name} undocked.`);
+        if (pid === s.host_id) {
+          this._abortMatch(p, "host_ended");
+          s.players = s.players.filter((x) => x.id !== pid);
+          s.host_id = null;
+          return true;
+        }
+        // Keep disconnected/leaving guest's seat so they can reconnect unless the host ends the match.
+        p.connected = false;
+        this.note(`${p.name} left the table (seat held for reconnect until host ends match).`);
+        return true;
       }
+      this.note(cause === "removed" ? `${p.name} was removed by the host.` : `${p.name} undocked.`);
       s.players = s.players.filter((x) => x.id !== pid);
       if (pid === s.host_id) s.host_id = null;
       return true;
@@ -1078,22 +1104,15 @@
     // ---- time-driven presence check ----
     tick(now = Date.now()) {
       const s = this.s;
-      if (s.phase === "playing") {
-        for (const p of s.players) {
-          if (p.id !== s.host_id && now - p.last_seen > this.cfg.presence_timeout_ms) {
-            p.connected = false;
-            this._abortMatch(p, "disconnected");
-            this.bump();
-            return true;
-          }
-        }
-        return false;
-      }
       let changed = false;
       for (const p of s.players) {
         if (p.id !== s.host_id && p.connected && now - p.last_seen > this.cfg.presence_timeout_ms) {
           p.connected = false;
-          this.note(`${p.name} went offline.`);
+          this.note(
+            s.phase === "playing"
+              ? `${p.name} lost connection (waiting to reconnect).`
+              : `${p.name} went offline.`
+          );
           changed = true;
         }
       }

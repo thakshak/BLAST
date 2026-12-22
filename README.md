@@ -10,7 +10,7 @@ See [BLAST_GAME_SPEC.md](./BLAST_GAME_SPEC.md) for the complete 103-card rules s
 2. Once **4–7 human players** are docked and online, the host chooses a deck variant (`Standard 80`, `Beginner Protocol 69`, or `Beginner Classic 67`), optionally enables **Multi-Match Carry-Over**, and clicks **Launch Showdown**.
 3. Anyone can open the **Watch link** as a spectator (card-less view with hidden roles masked).
 4. Turns proceed clockwise starting with the revealed **Sector Marshal**.
-5. **Drop rule:** If any seated player leaves, is removed, or loses connection past the heartbeat timeout during an active match, the showdown aborts immediately and all roles are revealed.
+5. **Disconnect rule:** Disconnected players stay seated as offline and can reconnect anytime without ending the game. Only the host can end an active match early via **End Match** (or by closing the host table).
 6. Refreshing a tab (including the host's tab) restores your seat and state automatically without aborting the match.
 
 ## Local development

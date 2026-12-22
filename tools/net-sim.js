@@ -143,16 +143,39 @@ async function connectClient(url, id) {
     assert.strictEqual(engine.s.phase, 'playing', 'match still alive after host refresh');
     assert.ok(guests.every((g) => g.state.view.state_version === engine.s.version), 'guests resynced via heartbeat');
 
-    // Guest 1 explicitly leaves -> match MUST immediately abort for everyone + spectator!
-    guests[0].c.publish(`${TOPIC}/${ROOM}/host`, JSON.stringify({ from: guests[0].pid, type: 'leave' }), { qos: 1 });
-    await wait(350);
-    assert.strictEqual(engine.s.phase, 'aborted', 'match aborted on guest leave');
-    assert.strictEqual(guests[1].state.view.phase, 'aborted', 'remaining guest notified of abort');
-    assert.strictEqual(guests[2].state.view.phase, 'aborted', 'remaining guest notified of abort');
-    assert.strictEqual(spec.view.phase, 'aborted', 'spectator notified of abort');
-    assert.ok(guests[1].state.view.players.every((p) => p.role !== null), 'all roles revealed on abort');
+    // Guest 1 times out -> marked offline, match MUST stay playing!
+    engine.player(guests[0].pid).last_seen = Date.now() - 10000;
+    assert.strictEqual(engine.tick(Date.now()), true, 'timeout marks guest offline');
+    assert.strictEqual(engine.s.phase, 'playing', 'match keeps running after disconnect');
+    assert.strictEqual(engine.player(guests[0].pid).connected, false, 'guest marked offline');
+    broadcastAll();
+    await wait(250);
+    assert.strictEqual(guests[1].state.view.phase, 'playing', 'remaining guest still playing');
+    assert.strictEqual(guests[1].state.view.players.find((p) => p.id === guests[0].pid).connected, false);
 
-    console.log('net-sim OK: 4 players + spectator synced over MQTT, zero wire leaks, refresh restored, drop aborted match');
+    // Guest 1 reconnects seamlessly via sync_request/ping
+    guests[0].c.publish(`${TOPIC}/${ROOM}/host`, JSON.stringify({ type: 'sync_request', from: guests[0].pid }), { qos: 0 });
+    await wait(300);
+    assert.strictEqual(engine.player(guests[0].pid).connected, true, 'guest reconnected');
+
+    // Guest cannot end the match early
+    guests[0].c.publish(`${TOPIC}/${ROOM}/host`, JSON.stringify({ from: guests[0].pid, type: 'end_game' }), { qos: 1 });
+    await wait(250);
+    assert.strictEqual(engine.s.phase, 'playing', 'guest end_game rejected');
+
+    // Only the host calling end_game ends the match and reveals all roles
+    const endRes = engine.dispatch(hostId, { type: 'end_game' });
+    assert.ok(endRes.ok, endRes.out);
+    broadcastAll();
+    await wait(350);
+    assert.strictEqual(engine.s.phase, 'aborted', 'match ended by host');
+    assert.strictEqual(engine.s.abort_reason.cause, 'host_ended');
+    assert.strictEqual(guests[1].state.view.phase, 'aborted', 'remaining guest notified');
+    assert.strictEqual(guests[2].state.view.phase, 'aborted', 'remaining guest notified');
+    assert.strictEqual(spec.view.phase, 'aborted', 'spectator notified');
+    assert.ok(guests[1].state.view.players.every((p) => p.role !== null), 'all roles revealed');
+
+    console.log('net-sim OK: 4 players + spectator synced over MQTT, zero wire leaks, disconnect kept match alive, host end_game ended match');
   } finally {
     for (const c of clients) c.end(true);
     broker.close();
