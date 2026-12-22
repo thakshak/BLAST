@@ -2410,14 +2410,14 @@
       const s = this.s;
       const revealAll = s.phase === "finished" || s.phase === "aborted";
       const players = s.players.map((p) => {
-        const showRole = revealAll || p.role_revealed || p.id === viewerId;
+        const roleRevealed = revealAll || p.role_revealed;
         return {
           id: p.id,
           name: p.name,
           connected: p.connected,
           is_host: p.id === s.host_id,
-          role: showRole ? p.role : null,
-          role_revealed: p.role_revealed || revealAll,
+          role: roleRevealed ? p.role : null,
+          role_revealed: roleRevealed,
           char_id: p.char_id,
           max_hp: p.max_hp,
           hp: p.hp,

@@ -599,6 +599,20 @@ input:focus, select:focus {
 .bay-name-row { display: flex; align-items: center; gap: 4px; }
 .bay-name { font-weight: 800; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bay-role-icon { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.bay-role-secret {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--muted);
+  background: rgba(143, 160, 196, 0.1);
+  border: 1px dashed rgba(143, 160, 196, 0.4);
+  flex: none;
+  cursor: help;
+}
 .bay-char { font-size: 0.66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bay-stats { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 0.68rem; }
 .bay-hand-pill {
@@ -723,6 +737,14 @@ input:focus, select:focus {
   gap: 4px;
   overflow-y: auto;
 }
+.id-role-privacy {
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--pulse);
+  opacity: 0.9;
+}
+.id-role-privacy.public { color: var(--credit); }
 .id-role-row { display: flex; align-items: center; gap: 7px; }
 .id-role-row img { width: 26px; height: 26px; object-fit: contain; }
 .id-role-name { font-weight: 800; font-size: 0.84rem; }

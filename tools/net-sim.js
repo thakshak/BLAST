@@ -123,9 +123,10 @@ async function connectClient(url, id) {
       for (const uid of otherHands) {
         assert.ok(!wire.includes(`"${uid}"`), `wire leaked card ${uid} to ${g.pid}`);
       }
+      assert.ok(g.state.view.my_role, 'guest receives own private my_role');
       for (const p of g.state.view.players) {
-        if (p.id !== g.pid && !p.role_revealed) {
-          assert.strictEqual(p.role, null, `wire leaked hidden role of ${p.id} to ${g.pid}`);
+        if (!p.role_revealed) {
+          assert.strictEqual(p.role, null, `wire leaked unrevealed role of ${p.id} to ${g.pid}`);
         }
       }
     }

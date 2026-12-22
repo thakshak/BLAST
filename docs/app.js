@@ -456,18 +456,32 @@
       nm.className = "bay-name";
       nm.textContent = p.name + (p.id === v.you_id ? " (You)" : "");
       nameRow.appendChild(nm);
-      if (p.role && ROLES[p.role] && (p.id !== v.you_id || !hideMyRole)) {
+      if (p.role_revealed && p.role && ROLES[p.role]) {
         const ri = document.createElement("img");
         ri.className = "bay-role-icon";
         ri.src = `./assets/images/${ROLES[p.role].badge}`;
-        ri.title = ROLES[p.role].name;
+        ri.alt = ROLES[p.role].name;
+        ri.title =
+          p.role === "role.marshal"
+            ? "Sector Marshal (Public Role)"
+            : `Revealed Role: ${ROLES[p.role].name}`;
         nameRow.appendChild(ri);
+      } else if (v.phase === "playing") {
+        const sec = document.createElement("span");
+        sec.className = "bay-role-secret";
+        sec.textContent = "?";
+        sec.title =
+          p.id === v.you_id
+            ? "Secret Role — hidden on the board (shown privately in your bottom panel)"
+            : "Secret Role — hidden until spaced";
+        nameRow.appendChild(sec);
       }
       meta.appendChild(nameRow);
 
       const chLine = document.createElement("div");
       chLine.className = "bay-char";
       chLine.textContent = ch.name;
+      chLine.title = ch.summary ? `Character (public): ${ch.name} — ${ch.summary}` : `Character (public): ${ch.name}`;
       meta.appendChild(chLine);
 
       const stats = document.createElement("div");
@@ -597,6 +611,15 @@
     // Identity panel
     const idBox = $("hud-identity");
     idBox.innerHTML = "";
+    if (role) {
+      const priv = document.createElement("div");
+      priv.className = "id-role-privacy" + (role.id === "role.marshal" ? " public" : "");
+      priv.textContent =
+        role.id === "role.marshal"
+          ? "PUBLIC ROLE · VISIBLE TO ALL"
+          : "SECRET ROLE · ONLY YOU SEE THIS";
+      idBox.appendChild(priv);
+    }
     const rr = document.createElement("div");
     rr.className = "id-role-row";
     if (role && !hideMyRole) {
@@ -1022,7 +1045,7 @@
     endBtn.className = "btn btn-sm btn-amber";
     endBtn.style.marginLeft = "auto";
     endBtn.textContent =
-      me.hand.length > me.hp ? `End Turn (discard ${me.hand.length - me.hp})` : "End Turn";
+      v.hand.length > me.hp ? `End Turn (discard ${v.hand.length - me.hp})` : "End Turn";
     endBtn.onclick = () => {
       clearSelection();
       net.sendCmd({ type: "end_turn" });

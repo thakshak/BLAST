@@ -554,8 +554,13 @@ test('strict privacy: hidden roles, hands, draw pile, and Orin cards never leak'
   const sOther = JSON.stringify(vOther);
   const sSpec = JSON.stringify(vSpec);
 
+  assert.strictEqual(vOther.my_role, 'role.raider');
+  assert.strictEqual(vOther.players.find((p) => p.id === P[2]).role, null);
+  assert.strictEqual(vOther.players.find((p) => p.id === P[2]).role_revealed, false);
   assert.strictEqual(vOther.players.find((p) => p.id === P[1]).role, null);
+  assert.strictEqual(vOther.players.find((p) => p.id === P[3]).role, null);
   assert.strictEqual(vOther.players.find((p) => p.id === P[0]).role, 'role.marshal');
+  assert.strictEqual(vOther.players.find((p) => p.id === P[0]).role_revealed, true);
   assert.strictEqual(vOther.pending.cards, undefined);
   assert.ok(!sOther.includes('card.rail_sniper'));
   assert.ok(!sOther.includes('card.gauss_rifle'));
@@ -564,4 +569,7 @@ test('strict privacy: hidden roles, hands, draw pile, and Orin cards never leak'
   assert.strictEqual(vSpec.players.find((p) => p.id === P[1]).role, null);
   // Owner sees own Orin cards
   assert.strictEqual(e.viewForPlayer(P[0]).pending.cards.length, 3);
+  // After host ends game, all roles are revealed in players[]
+  assert.ok(e.dispatch(P[0], { type: 'end_game' }).ok);
+  assert.ok(e.viewForPlayer(P[2]).players.every((p) => p.role !== null && p.role_revealed === true));
 });
