@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0B0E1A" />
+  <title>BLAST! — Showdown on Ring-9</title>
+  <link rel="icon" href="./assets/images/role_badge_marshal.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="conn-banner" class="conn-banner hidden">Signal lost — reconnecting to Ring-9 relay…</div>
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- GATE SCREEN: Create / Join / Watch -->
+  <main id="screen-gate" class="screen gate-screen">
+    <div class="gate-bg"></div>
+    <div class="gate-card">
+      <div class="gate-emblem sprite-16" style="--sprite-dur:2.4s">
+        <img src="./assets/images/ring9_reactor_core_idle.png" alt="Ring-9 Reactor" />
+      </div>
+      <h1 class="brand-title">BLAST<span>!</span></h1>
+      <p class="brand-sub">SHOWDOWN ON RING-9</p>
+      <p class="gate-desc">4–7 human players · Hidden roles · Serverless multiplayer</p>
+
+      <label class="field-label">Callsign
+        <input id="name-input" maxlength="20" autocomplete="nickname" placeholder="e.g. Nova" />
+      </label>
+      <button id="create-btn" class="btn btn-primary btn-full">Create Table</button>
+
+      <div class="divider"><span>or dock at a table</span></div>
+      <div class="join-row">
+        <input id="code-input" maxlength="4" placeholder="CODE" autocomplete="off" />
+        <button id="join-btn" class="btn btn-cyan">Join</button>
+      </div>
+      <div class="gate-links">
+        <button id="watch-btn" class="link-btn" type="button">Watch as spectator</button>
+        <span class="dot-sep">·</span>
+        <button id="gate-rules-btn" class="link-btn" type="button">Quick rules</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- CONNECTING SCREEN -->
+  <main id="screen-connecting" class="screen center-screen hidden">
+    <div class="gate-bg"></div>
+    <div class="center-card">
+      <div class="spinner-core sprite-16" style="--sprite-dur:1.2s">
+        <img src="./assets/images/ring9_reactor_core_idle.png" alt="" />
+      </div>
+      <h2 id="connecting-title">Connecting…</h2>
+      <p id="join-status-text" class="muted">Linking to Ring-9 relay…</p>
+      <button id="back-btn" class="btn btn-ghost" type="button">Back</button>
+    </div>
+  </main>
+
+  <!-- ROOM SCREEN (Lobby + Active Arena) -->
+  <main id="screen-room" class="screen room-screen hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="mini-brand">BLAST!</span>
+        <div class="room-pill">
+          <span class="muted">TABLE</span>
+          <strong id="room-code">----</strong>
+        </div>
+        <button id="copy-link-btn" class="btn btn-sm btn-cyan">Copy invite</button>
+        <button id="copy-watch-btn" class="btn btn-sm btn-ghost">Watch link</button>
+      </div>
+      <div class="topbar-center">
+        <span id="phase-badge" class="phase-badge">LOBBY</span>
+        <span id="turn-badge" class="turn-badge hidden"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="rules-btn" class="btn btn-sm btn-ghost" title="Quick Rules">? Rules</button>
+        <button id="mute-btn" class="btn btn-sm btn-ghost" title="Toggle Music">Audio: ON</button>
+        <button id="comms-toggle-btn" class="btn btn-sm btn-ghost">Comms</button>
+        <button id="leave-btn" class="btn btn-sm btn-danger">Leave</button>
+      </div>
+    </header>
+
+    <div class="room-body">
+      <!-- LOBBY VIEW -->
+      <section id="lobby-view" class="lobby-view">
+        <div class="lobby-grid">
+          <div class="panel lobby-roster">
+            <div class="panel-head">
+              <h2>Docking Bays <span id="lobby-count">0/7</span></h2>
+              <span id="lobby-ready-pill" class="ready-pill">Need 4 players</span>
+            </div>
+            <div class="bay-meter"><div id="bay-meter-fill" class="bay-meter-fill"></div></div>
+            <ul id="lobby-player-list" class="lobby-players"></ul>
+            <p class="lobby-rule-note">
+              All human players (4–7). If any seated player leaves or drops mid-match, the showdown aborts immediately and roles are revealed.
+            </p>
+          </div>
+
+          <div class="panel lobby-controls">
+            <h2>Mission Config</h2>
+            <div id="host-settings">
+              <label class="field-label">Deck Variant
+                <select id="variant-select">
+                  <option value="standard">Standard (80 cards — Full Ring-9)</option>
+                  <option value="beginner_standard">Beginner Protocol (69 cards)</option>
+                  <option value="beginner_classic">Beginner Classic (67 cards)</option>
+                </select>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="carry-over-check" />
+                <span>Multi-Match Carry-Over (survivors keep Character)</span>
+              </label>
+              <button id="start-btn" class="btn btn-primary btn-full" disabled>Launch Showdown (Need 4–7)</button>
+              <p class="muted tiny" style="margin-top:10px">You are the host server. Keep this tab open during play.</p>
+            </div>
+            <div id="guest-settings" class="hidden">
+              <div class="setting-readout">
+                <div><span class="muted">Variant:</span> <strong id="guest-variant-label">Standard</strong></div>
+                <div><span class="muted">Carry-Over:</span> <strong id="guest-carry-label">Off</strong></div>
+              </div>
+              <p class="muted" style="margin-top:14px">Waiting for the host to launch the showdown once 4–7 players are docked.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ACTIVE ARENA VIEW -->
+      <section id="arena-view" class="arena-view hidden">
+        <div class="orbital-stage" id="orbital-stage">
+          <div class="station-bg"></div>
+          <svg id="targeting-svg" class="targeting-svg"></svg>
+
+          <!-- CENTER REACTOR HUB -->
+          <div class="center-hub" id="center-hub">
+            <div class="reactor-ring sprite-16" style="--sprite-dur:3.2s">
+              <img src="./assets/images/ring9_reactor_core_idle.png" alt="Ring-9 Core" />
+            </div>
+            <div class="piles-row">
+              <div class="pile-slot" title="Draw Pile">
+                <img src="./assets/images/card_back_ring9.png" alt="Draw Pile" class="pile-card-img" />
+                <span class="pile-count" id="draw-count">80</span>
+                <span class="pile-label">DRAW</span>
+              </div>
+              <button type="button" class="pile-slot discard-slot" id="discard-btn" title="Inspect Discard Pile">
+                <div id="discard-top-wrap" class="discard-top-wrap">
+                  <span class="muted tiny">EMPTY</span>
+                </div>
+                <span class="pile-count" id="discard-count">0</span>
+                <span class="pile-label">DISCARD</span>
+              </button>
+            </div>
+            <div id="resolving-banner" class="resolving-banner hidden"></div>
+            <div id="scan-banner" class="scan-banner hidden"></div>
+          </div>
+
+          <!-- RING BAYS -->
+          <div id="ring-bays" class="ring-bays"></div>
+          <div id="fx-layer" class="fx-layer"></div>
+        </div>
+
+        <!-- BOTTOM LOCAL PLAYER HUD DOCK -->
+        <div id="player-hud" class="player-hud">
+          <div class="hud-identity" id="hud-identity"></div>
+          <div class="hud-center">
+            <div id="action-console" class="action-console"></div>
+            <div id="hand-tray" class="hand-tray"></div>
+          </div>
+        </div>
+        <div id="spectator-bar" class="spectator-bar hidden">
+          Watching Ring-9 as a spectator — private hands &amp; hidden roles are masked.
+        </div>
+      </section>
+
+      <!-- COMMS SIDEBAR -->
+      <aside id="comms-sidebar" class="comms-sidebar">
+        <div class="comms-head">
+          <h2>Station Comms</h2>
+          <button id="comms-close-btn" class="icon-btn" type="button" title="Collapse">✕</button>
+        </div>
+        <ul id="chat-log" class="chat-log"></ul>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" maxlength="200" placeholder="Table talk (no card asks)…" autocomplete="off" />
+          <button class="btn btn-sm btn-cyan">Send</button>
+        </form>
+      </aside>
+    </div>
+  </main>
+
+  <!-- DISCARD PILE MODAL -->
+  <div id="discard-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3>Discard Pile <span id="discard-modal-count" class="muted"></span></h3>
+        <button id="discard-modal-close" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="discard-modal-grid" class="discard-grid"></div>
+    </div>
+  </div>
+
+  <!-- QUICK RULES MODAL -->
+  <div id="rules-modal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3>BLAST! — Showdown on Ring-9 Quick Reference</h3>
+        <button id="rules-modal-close" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="rules-body">
+        <div class="rules-section">
+          <h4>Roles &amp; Victory</h4>
+          <ul>
+            <li><strong style="color:#FFB800">Sector Marshal (revealed, +1 HP):</strong> Space all Raiders and the Lone Ghost.</li>
+            <li><strong style="color:#00F0FF">Undercover Agent:</strong> Protect the Marshal; wins with the Marshal.</li>
+            <li><strong style="color:#FF2E97">Syndicate Raider:</strong> Space the Marshal (unless Lone Ghost is the sole survivor).</li>
+            <li><strong style="color:#8B5CF6">Lone Ghost:</strong> Be the last living player standing by spacing the Marshal last.</li>
+          </ul>
+        </div>
+        <div class="rules-section">
+          <h4>Turn Sequence</h4>
+          <ol>
+            <li><strong>Pre-Turn:</strong> Resolve <em>Antimatter Charge</em> (2–9 VOID = 3 dmg, else pass clockwise), then <em>Cryo-Lock</em> (PULSE = thaw, else skip turn).</li>
+            <li><strong>Phase 1 (Draw):</strong> Draw 2 cards (modified by Nova, Sable, Orin, or Rico).</li>
+            <li><strong>Phase 2 (Play):</strong> Max 1 <em>BLAST!</em>/turn (unless Pulse SMG or Kidd), max 1 copy of each blue card in play, max 1 weapon.</li>
+            <li><strong>Phase 3 (Discard):</strong> Discard excess cards down to your current Power Cells.</li>
+          </ol>
+        </div>
+        <div class="rules-section">
+          <h4>Distance &amp; Range</h4>
+          <ul>
+            <li><code>effective = max(1, bay_distance + target Grav-Bike − your Cyber-Optic)</code></li>
+            <li><strong>Weapons</strong> (Sidearm 1, Pulse SMG 1, Plasma Pistol 2, Ion Carbine 3, Gauss Rifle 4, Rail-Sniper 5) apply only to <em>BLAST!</em>.</li>
+            <li><strong>Mag-Snatch</strong> uses <code>effective ≤ 1</code> (weapons never extend Mag-Snatch).</li>
+          </ul>
+        </div>
+        <div class="rules-section">
+          <h4>Telemetry Channels (20 cards each)</h4>
+          <p>
+            <strong style="color:#FF2E97">PULSE</strong> (Holo-Decoy / Cryo-Lock trigger, 25%) ·
+            <strong style="color:#FFB800">CREDIT</strong> (Warm with PULSE, 50% for Nova) ·
+            <strong style="color:#00F0FF">VOID</strong> (2–9 VOID detonates Antimatter, 12.5%) ·
+            <strong style="color:#8B5CF6">CIRCUIT</strong>
+          </p>
+        </div>
+        <div class="rules-section">
+          <h4>Key House/Network Rule</h4>
+          <p>All-human table (4–7 players). If any seated player drops, leaves, or is kicked during an active match, the showdown aborts immediately and all roles are revealed.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- END / ABORT OVERLAY -->
+  <div id="end-overlay" class="modal hidden">
+    <div class="modal-card modal-wide end-card">
+      <h2 id="end-title">SHOWDOWN OVER</h2>
+      <p id="end-subtitle" class="end-subtitle"></p>
+      <div id="end-roster" class="end-roster"></div>
+      <div class="end-actions">
+        <button id="end-rematch-btn" class="btn btn-primary hidden">Play Again</button>
+        <button id="end-lobby-btn" class="btn btn-cyan hidden">Back to Lobby</button>
+        <button id="end-close-btn" class="btn btn-ghost">Inspect Board</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./net.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
