@@ -6,33 +6,24 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------------------------------------------------------------------------
-  // Audio Manager (lobby vs standoff BGM with persistent mute toggle)
+  // Audio Manager (sample-accurate seamless Web Audio loop + mute toggle)
   // ---------------------------------------------------------------------------
-  const audioLobby = new Audio("./assets/audio/bgm_ring9_lobby.mp3");
-  const audioStandoff = new Audio("./assets/audio/bgm_ring9_standoff.mp3");
-  audioLobby.loop = true;
-  audioStandoff.loop = true;
-  audioLobby.volume = 0.32;
-  audioStandoff.volume = 0.32;
+  const bgm = window.BlastAudio.createBgmPlayer({ volume: 0.32 });
   let audioMuted = localStorage.getItem("blast_muted") === "1";
   let audioUnlocked = false;
   let desiredTrack = "lobby"; // "lobby" | "standoff"
 
   function syncAudio() {
     $("mute-btn").textContent = audioMuted ? "Audio: OFF" : "Audio: ON";
-    if (!audioUnlocked || audioMuted) {
-      audioLobby.pause();
-      audioStandoff.pause();
-      return;
-    }
-    const on = desiredTrack === "standoff" ? audioStandoff : audioLobby;
-    const off = desiredTrack === "standoff" ? audioLobby : audioStandoff;
-    off.pause();
-    if (on.paused) on.play().catch(() => {});
+    bgm.setMuted(audioMuted);
+    if (!audioUnlocked || audioMuted) return;
+    bgm.setTrack(desiredTrack);
   }
   const unlockAudio = () => {
     if (audioUnlocked) return;
     audioUnlocked = true;
+    bgm.setMuted(audioMuted);
+    if (!audioMuted) bgm.unlock();
     syncAudio();
   };
   document.addEventListener("pointerdown", unlockAudio, { once: true });
@@ -1232,6 +1223,10 @@
   $("mute-btn").onclick = () => {
     audioMuted = !audioMuted;
     localStorage.setItem("blast_muted", audioMuted ? "1" : "0");
+    if (!audioMuted) {
+      audioUnlocked = true;
+      bgm.unlock();
+    }
     syncAudio();
   };
   $("comms-toggle-btn").onclick = () => $("comms-sidebar").classList.toggle("collapsed");
