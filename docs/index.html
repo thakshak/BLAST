@@ -196,54 +196,19 @@
     </div>
   </div>
 
-  <!-- QUICK RULES MODAL -->
+  <!-- COMPLETE RULES FIELD MANUAL MODAL -->
   <div id="rules-modal" class="modal hidden">
-    <div class="modal-card modal-wide">
-      <div class="modal-head">
-        <h3>BLAST! — Showdown on Ring-9 Quick Reference</h3>
+    <div class="modal-card rules-modal-card">
+      <div class="modal-head rules-modal-head">
+        <div>
+          <h3>BLAST! — Field Manual</h3>
+          <div class="tiny muted">Complete guide to Showdown on Ring-9</div>
+        </div>
         <button id="rules-modal-close" class="icon-btn" type="button">✕</button>
       </div>
-      <div class="rules-body">
-        <div class="rules-section">
-          <h4>Roles &amp; Victory</h4>
-          <ul>
-            <li><strong style="color:#FFB800">Sector Marshal (revealed, +1 HP):</strong> Space all Raiders and the Lone Ghost.</li>
-            <li><strong style="color:#00F0FF">Undercover Agent:</strong> Protect the Marshal; wins with the Marshal.</li>
-            <li><strong style="color:#FF2E97">Syndicate Raider:</strong> Space the Marshal (unless Lone Ghost is the sole survivor).</li>
-            <li><strong style="color:#8B5CF6">Lone Ghost:</strong> Be the last living player standing by spacing the Marshal last.</li>
-          </ul>
-        </div>
-        <div class="rules-section">
-          <h4>Turn Sequence</h4>
-          <ol>
-            <li><strong>Pre-Turn:</strong> Resolve <em>Antimatter Charge</em> (2–9 VOID = 3 dmg, else pass clockwise), then <em>Cryo-Lock</em> (PULSE = thaw, else skip turn).</li>
-            <li><strong>Phase 1 (Draw):</strong> Draw 2 cards (modified by Nova, Sable, Orin, or Rico).</li>
-            <li><strong>Phase 2 (Play):</strong> Max 1 <em>BLAST!</em>/turn (unless Pulse SMG or Kidd), max 1 copy of each blue card in play, max 1 weapon.</li>
-            <li><strong>Phase 3 (Discard):</strong> Discard excess cards down to your current Power Cells.</li>
-          </ol>
-        </div>
-        <div class="rules-section">
-          <h4>Distance &amp; Range</h4>
-          <ul>
-            <li><code>effective = max(1, bay_distance + target Grav-Bike − your Cyber-Optic)</code></li>
-            <li><strong>Weapons</strong> (Sidearm 1, Pulse SMG 1, Plasma Pistol 2, Ion Carbine 3, Gauss Rifle 4, Rail-Sniper 5) apply only to <em>BLAST!</em>.</li>
-            <li><strong>Mag-Snatch</strong> uses <code>effective ≤ 1</code> (weapons never extend Mag-Snatch).</li>
-          </ul>
-        </div>
-        <div class="rules-section">
-          <h4>Telemetry Channels (20 cards each)</h4>
-          <p>
-            <strong style="color:#FF2E97">PULSE</strong> (Holo-Decoy / Cryo-Lock trigger, 25%) ·
-            <strong style="color:#FFB800">CREDIT</strong> (Warm with PULSE, 50% for Nova) ·
-            <strong style="color:#00F0FF">VOID</strong> (2–9 VOID detonates Antimatter, 12.5%) ·
-            <strong style="color:#8B5CF6">CIRCUIT</strong>
-          </p>
-        </div>
-        <div class="rules-section">
-          <h4>Key House/Network Rule</h4>
-          <p>All-human table (4–7 players). If a player disconnects, they stay seated as offline and can reconnect anytime; only the host can end an active match early.</p>
-        </div>
-      </div>
+      <div id="rules-modal-tabs" class="rules-tabs"></div>
+      <div id="rules-modal-body" class="rules-body"></div>
+      <div id="rules-modal-footer" class="rules-footer"></div>
     </div>
   </div>
 
@@ -265,6 +230,7 @@
   <script src="./engine.js"></script>
   <script src="./net.js"></script>
   <script src="./audio.js"></script>
+  <script src="./rules.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

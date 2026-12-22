@@ -1261,9 +1261,21 @@
   $("comms-close-btn").onclick = () => $("comms-sidebar").classList.add("collapsed");
   $("discard-btn").onclick = openDiscardModal;
   $("discard-modal-close").onclick = () => $("discard-modal").classList.add("hidden");
+  $("discard-modal").addEventListener("click", (e) => {
+    if (e.target === $("discard-modal")) $("discard-modal").classList.add("hidden");
+  });
   $("rules-btn").onclick = () => $("rules-modal").classList.remove("hidden");
   $("gate-rules-btn").onclick = () => $("rules-modal").classList.remove("hidden");
   $("rules-modal-close").onclick = () => $("rules-modal").classList.add("hidden");
+  $("rules-modal").addEventListener("click", (e) => {
+    if (e.target === $("rules-modal")) $("rules-modal").classList.add("hidden");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      $("rules-modal").classList.add("hidden");
+      $("discard-modal").classList.add("hidden");
+    }
+  });
   $("end-close-btn").onclick = () => $("end-overlay").classList.add("hidden");
   $("end-lobby-btn").onclick = () => {
     $("end-overlay").classList.add("hidden");
@@ -1285,6 +1297,7 @@
     if (currentView && currentView.phase !== "lobby") renderTargetingArcs(currentView);
   });
 
+  window.BlastRules?.initRulesModal();
   syncAudio();
   net.boot();
 })();
