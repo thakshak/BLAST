@@ -39,12 +39,29 @@
   let aceChoice = 0;
   let aceTopIndex = 1;
   let hideMyRole = false;
+  let charInfoExpanded = false;
+  let lastSeenLogCount = 0;
   let lastEventSeq = 0;
   let lastEndKey = "";
   let toastTimer = null;
   let scanTimer = null;
   let hoveredTargetId = null;
   let bayPositions = new Map(); // playerId -> { xPct, yPct }
+
+  const isMobileArena = () => window.innerWidth <= 768;
+  const isDrawerViewport = () => window.innerWidth <= 960;
+  let lastMobileMode = isMobileArena();
+
+  function setCommsOpen(open) {
+    const sb = $("comms-sidebar");
+    const bd = $("comms-backdrop");
+    sb.classList.toggle("collapsed", !open);
+    bd.classList.toggle("hidden", !(open && isDrawerViewport()));
+    if (open) {
+      $("comms-unread").classList.add("hidden");
+      if (currentView) lastSeenLogCount = currentView.log.length;
+    }
+  }
 
   const VARIANT_LABELS = {
     standard: "Standard (80 cards)",
@@ -345,6 +362,9 @@
     container.innerHTML = "";
     bayPositions.clear();
 
+    const mobile = isMobileArena();
+    $("arena-view").classList.toggle("mobile-arena", mobile);
+
     const players = v.players;
     const n = players.length;
     if (n === 0) return;
@@ -352,24 +372,35 @@
     const targetable = getValidTargetsSet(v);
     const isSablePrompt = v.pending && v.pending.player_id === v.you_id && v.pending.kind === "sable_phase1";
 
-    for (let i = 0; i < n; i++) {
-      const p = players[i];
-      // Place "you" at bottom-center (90°), others clockwise around the ring.
-      const rel = (i - myIdx + n) % n;
-      const angleDeg = 90 + (rel / n) * 360;
-      const rad = (angleDeg * Math.PI) / 180;
-      const rx = n >= 6 ? 41 : 39;
-      const ry = n >= 6 ? 37 : 35;
-      const xPct = 50 + rx * Math.cos(rad);
-      const yPct = 50 + ry * Math.sin(rad);
-      bayPositions.set(p.id, { xPct, yPct });
+    // On mobile, order opponents clockwise starting left of "you" and omit your own duplicate bay card.
+    const renderList = [];
+    if (mobile && !v.spectator) {
+      for (let step = 1; step < n; step++) {
+        renderList.push({ p: players[(myIdx + step) % n], rel: step });
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        renderList.push({ p: players[i], rel: (i - myIdx + n) % n });
+      }
+    }
 
+    for (const { p, rel } of renderList) {
       const ch = CHAR_BY_ID[p.char_id] || { name: "?", sprite: "char_ace_bellamy_idle.png" };
       const node = document.createElement("div");
       node.className = "bay-node";
       node.dataset.playerId = p.id;
-      node.style.left = `${xPct}%`;
-      node.style.top = `${yPct}%`;
+      if (!mobile) {
+        // Place "you" at bottom-center (90°), others clockwise around the ring.
+        const angleDeg = 90 + (rel / n) * 360;
+        const rad = (angleDeg * Math.PI) / 180;
+        const rx = n >= 6 ? 41 : 39;
+        const ry = n >= 6 ? 37 : 35;
+        const xPct = 50 + rx * Math.cos(rad);
+        const yPct = 50 + ry * Math.sin(rad);
+        bayPositions.set(p.id, { xPct, yPct });
+        node.style.left = `${xPct}%`;
+        node.style.top = `${yPct}%`;
+      }
       if (p.id === v.you_id) node.classList.add("is-you");
       if (v.phase === "playing" && v.turn.active_id === p.id) node.classList.add("is-active");
       if (v.pending && v.pending.player_id === p.id) node.classList.add("is-pending");
@@ -377,6 +408,12 @@
       if (!p.connected) node.classList.add("is-offline");
       if (targetable.has(p.id)) {
         node.classList.add("is-targetable");
+        if (mobile) {
+          const hint = document.createElement("span");
+          hint.className = "tap-target-pill";
+          hint.textContent = "TAP TARGET";
+          node.appendChild(hint);
+        }
         node.onmouseenter = () => {
           hoveredTargetId = p.id;
           renderTargetingArcs(currentView);
@@ -518,7 +555,7 @@
   function renderTargetingArcs(v) {
     const svg = $("targeting-svg");
     svg.innerHTML = "";
-    if (!v || v.spectator) return;
+    if (!v || v.spectator || isMobileArena()) return;
     const targets = getValidTargetsSet(v);
     if (targets.size === 0) return;
     const fromPos = bayPositions.get(v.you_id);
@@ -590,15 +627,59 @@
     const cn = document.createElement("div");
     cn.className = "id-char-name";
     cn.textContent = ch.name;
+    const infoBtn = document.createElement("button");
+    infoBtn.type = "button";
+    infoBtn.className = "id-info-toggle";
+    infoBtn.textContent = charInfoExpanded ? "Hide info" : "Ability";
+    infoBtn.onclick = () => {
+      charInfoExpanded = !charInfoExpanded;
+      renderLocalHud(currentView);
+    };
+    const charRow = document.createElement("div");
+    charRow.className = "id-char-row";
+    charRow.append(cn, infoBtn);
+
     const cs = document.createElement("div");
-    cs.className = "id-char-sum";
+    cs.className = "id-char-sum" + (charInfoExpanded ? " expanded" : "");
     cs.textContent = ch.summary;
+
+    // Compact self HP pips + active gear/status chips (essential on mobile where your bay isn't repeated in the grid)
+    const selfHpRow = document.createElement("div");
+    selfHpRow.className = "bay-hp-row hud-hp-row";
+    for (let h = 0; h < me.max_hp; h++) {
+      if (h < me.hp) {
+        selfHpRow.appendChild(makeSprite("icon_power_cell_idle.png", "hp-cell", "2.1s"));
+      } else {
+        const e = document.createElement("span");
+        e.className = "hp-cell empty";
+        selfHpRow.appendChild(e);
+      }
+    }
+
     const wl = document.createElement("div");
     wl.className = "id-weapon-line";
     wl.textContent = me.weapon
-      ? `${CARD_DEFS[me.weapon.def_id].name} · Range ${me.weapon_range}`
-      : "Sidearm Mk.I · Range 1";
-    idBox.append(cn, cs, wl);
+      ? `${CARD_DEFS[me.weapon.def_id].name} · R${me.weapon_range}`
+      : "Sidearm Mk.I · R1";
+
+    const selfGear = document.createElement("div");
+    selfGear.className = "bay-gear-row hud-gear-row";
+    for (const c of me.in_play) {
+      const cdef = CARD_DEFS[c.def_id];
+      const chip = document.createElement("span");
+      chip.className =
+        "gear-chip" + (c.def_id === "card.antimatter_charge" ? " hazard" : c.def_id === "card.cryo_lock" ? " cryo" : "");
+      if (!cdef.is_sprite) {
+        const ci = document.createElement("img");
+        ci.src = `./assets/images/${cdef.icon}`;
+        chip.appendChild(ci);
+      }
+      chip.appendChild(document.createTextNode(cdef.name));
+      selfGear.appendChild(chip);
+    }
+
+    idBox.append(charRow, selfHpRow, cs, wl);
+    if (me.in_play.length > 0) idBox.appendChild(selfGear);
 
     // Console + Hand Tray
     renderActionConsole(v, me);
@@ -1053,11 +1134,27 @@
   // FX & Event Playback
   // ---------------------------------------------------------------------------
   function spawnFxAtBay(playerId, spriteFile, dur = "1.0s") {
-    const pos = bayPositions.get(playerId);
-    if (!pos) return;
+    const stage = $("orbital-stage");
+    const stageRect = stage.getBoundingClientRect();
+    let xPx = null;
+    let yPx = null;
+    const bayEl = document.querySelector(`.bay-node[data-player-id="${playerId}"]`);
+    if (bayEl) {
+      const r = bayEl.getBoundingClientRect();
+      xPx = r.left - stageRect.left + r.width / 2;
+      yPx = r.top - stageRect.top + r.height / 2;
+    } else if (bayPositions.has(playerId)) {
+      const pos = bayPositions.get(playerId);
+      xPx = (pos.xPct / 100) * stageRect.width;
+      yPx = (pos.yPct / 100) * stageRect.height;
+    } else if (currentView && playerId === currentView.you_id) {
+      xPx = stageRect.width / 2;
+      yPx = stageRect.height - 32;
+    }
+    if (xPx == null) return;
     const fx = makeSprite(spriteFile, "fx-burst", dur);
-    fx.style.left = `${pos.xPct}%`;
-    fx.style.top = `${pos.yPct}%`;
+    fx.style.left = `${xPx}px`;
+    fx.style.top = `${yPx}px`;
     $("fx-layer").appendChild(fx);
     setTimeout(() => fx.remove(), 1150);
   }
@@ -1104,6 +1201,13 @@
       log.appendChild(li);
     }
     if (nearBottom) log.scrollTop = log.scrollHeight;
+    const isCollapsed = $("comms-sidebar").classList.contains("collapsed");
+    if (isCollapsed) {
+      if (v.log.length > lastSeenLogCount) $("comms-unread").classList.remove("hidden");
+    } else {
+      lastSeenLogCount = v.log.length;
+      $("comms-unread").classList.add("hidden");
+    }
   }
 
   function maybeShowEndOverlay(v) {
@@ -1257,8 +1361,12 @@
     }
     syncAudio();
   };
-  $("comms-toggle-btn").onclick = () => $("comms-sidebar").classList.toggle("collapsed");
-  $("comms-close-btn").onclick = () => $("comms-sidebar").classList.add("collapsed");
+  $("comms-toggle-btn").onclick = () => {
+    const willOpen = $("comms-sidebar").classList.contains("collapsed");
+    setCommsOpen(willOpen);
+  };
+  $("comms-close-btn").onclick = () => setCommsOpen(false);
+  $("comms-backdrop").onclick = () => setCommsOpen(false);
   $("discard-btn").onclick = openDiscardModal;
   $("discard-modal-close").onclick = () => $("discard-modal").classList.add("hidden");
   $("discard-modal").addEventListener("click", (e) => {
@@ -1300,9 +1408,18 @@
   };
 
   window.addEventListener("resize", () => {
-    if (currentView && currentView.phase !== "lobby") renderTargetingArcs(currentView);
+    const nowMobile = isMobileArena();
+    if (nowMobile !== lastMobileMode) {
+      lastMobileMode = nowMobile;
+      if (currentView && currentView.phase !== "lobby") render(currentView, null);
+    } else if (currentView && currentView.phase !== "lobby") {
+      renderTargetingArcs(currentView);
+    }
+    const open = !$("comms-sidebar").classList.contains("collapsed");
+    $("comms-backdrop").classList.toggle("hidden", !(open && isDrawerViewport()));
   });
 
+  if (isDrawerViewport()) setCommsOpen(false);
   window.BlastRules?.initRulesModal();
   syncAudio();
   net.boot();

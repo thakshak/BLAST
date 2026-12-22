@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0B0E1A" />
   <title>BLAST! — Showdown on Ring-9</title>
   <link rel="icon" href="./assets/images/role_badge_marshal.png" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <div id="conn-banner" class="conn-banner hidden">Signal lost — reconnecting to Ring-9 relay…</div>
@@ -73,7 +73,7 @@
       <div class="topbar-right">
         <button id="rules-btn" class="btn btn-sm btn-ghost" title="Quick Rules">? Rules</button>
         <button id="mute-btn" class="btn btn-sm btn-ghost" title="Toggle Music">Audio: ON</button>
-        <button id="comms-toggle-btn" class="btn btn-sm btn-ghost">Comms</button>
+        <button id="comms-toggle-btn" class="btn btn-sm btn-ghost">Comms <span id="comms-unread" class="unread-dot hidden"></span></button>
         <button id="end-match-btn" class="btn btn-sm btn-amber hidden">End Match</button>
         <button id="leave-btn" class="btn btn-sm btn-danger">Leave</button>
       </div>
@@ -171,6 +171,7 @@
       </section>
 
       <!-- COMMS SIDEBAR -->
+      <div id="comms-backdrop" class="comms-backdrop hidden"></div>
       <aside id="comms-sidebar" class="comms-sidebar">
         <div class="comms-head">
           <h2>Station Comms</h2>
@@ -227,10 +228,10 @@
   </div>
 
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="./engine.js?v=4"></script>
-  <script src="./net.js?v=4"></script>
-  <script src="./audio.js?v=4"></script>
-  <script src="./rules.js?v=4"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./engine.js?v=5"></script>
+  <script src="./net.js?v=5"></script>
+  <script src="./audio.js?v=5"></script>
+  <script src="./rules.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
