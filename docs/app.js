@@ -1264,8 +1264,14 @@
   $("discard-modal").addEventListener("click", (e) => {
     if (e.target === $("discard-modal")) $("discard-modal").classList.add("hidden");
   });
-  $("rules-btn").onclick = () => $("rules-modal").classList.remove("hidden");
-  $("gate-rules-btn").onclick = () => $("rules-modal").classList.remove("hidden");
+  $("rules-btn").onclick = () => {
+    window.BlastRules?.initRulesModal();
+    $("rules-modal").classList.remove("hidden");
+  };
+  $("gate-rules-btn").onclick = () => {
+    window.BlastRules?.initRulesModal();
+    $("rules-modal").classList.remove("hidden");
+  };
   $("rules-modal-close").onclick = () => $("rules-modal").classList.add("hidden");
   $("rules-modal").addEventListener("click", (e) => {
     if (e.target === $("rules-modal")) $("rules-modal").classList.add("hidden");

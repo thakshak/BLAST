@@ -594,12 +594,16 @@
     container.appendChild(table);
   }
 
+  let initialized = false;
+
   function initRulesModal() {
     const E = root.BlastEngine;
     const tabsEl = document.getElementById("rules-modal-tabs");
     const bodyEl = document.getElementById("rules-modal-body");
     const footerEl = document.getElementById("rules-modal-footer");
     if (!E || !tabsEl || !bodyEl || !footerEl) return;
+    if (initialized && tabsEl.childElementCount > 0) return;
+    initialized = true;
 
     let activeSection = "how-to-play";
     let cardFilter = "all";
@@ -672,6 +676,16 @@
     EDGE_QA,
     initRulesModal,
   };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.BlastRules = api;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  } else {
+    root.BlastRules = api;
+    if (typeof document !== "undefined") {
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initRulesModal);
+      } else {
+        initRulesModal();
+      }
+    }
+  }
 })(typeof globalThis !== "undefined" ? globalThis : window);
